@@ -1,0 +1,74 @@
+FROM apache/airflow:3.1.8-python3.10
+ 
+# Switch to root for OS-level packages
+USER root
+ 
+# Install OS dependencies
+# Added: wget/unzip (to fetch Oracle Client), libaio1 (Oracle), libpq-dev (Postgres), and SASL modules
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+    build-essential \
+    libkrb5-dev \
+    libsasl2-dev \
+    libsasl2-modules \
+    libsasl2-modules-gssapi-mit \
+    openjdk-17-jdk \
+    libaio1 \
+    libpq-dev \
+    wget \
+    unzip \
+&& apt-get autoremove -yqq --purge \
+&& apt-get clean \
+&& rm -rf /var/lib/apt/lists/*
+
+# --- NEW: Install Oracle Instant Client (Required for Thick Mode/Encryption) ---
+WORKDIR /opt/oracle
+RUN wget https://download.oracle.com && \
+    unzip instantclient-basiclite-linux.x64-21.13.0.0.0.zip && \
+    rm instantclient-basiclite-linux.x64-21.13.0.0.0.zip
+
+# Set JAVA_HOME for Spark
+ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+
+# --- NEW: Set Oracle Library Path ---
+ENV LD_LIBRARY_PATH="/opt/oracle/instantclient_21_13:$LD_LIBRARY_PATH"
+
+# Return to airflow directory and user
+WORKDIR /opt/airflow
+USER airflow
+ 
+# 2. Install Airflow Providers + ETL/Integration Dependencies
+RUN pip install --no-cache-dir \
+    "apache-airflow-providers-apache-spark" \
+    "apache-airflow-providers-apache-hdfs" \
+    "apache-airflow-providers-apache-kafka" \
+    "apache-airflow-providers-apache-druid" \
+    "apache-airflow-providers-cncf-kubernetes" \
+    "apache-airflow-providers-common-sql" \
+    "apache-airflow-providers-http" \
+    "apache-airflow-providers-docker" \
+    "apache-airflow-providers-ssh" \
+    "apache-airflow-providers-sftp" \
+    "apache-airflow-providers-trino" \
+    "apache-airflow-providers-fab" \
+    "apache-airflow-providers-oracle" \
+    "apache-airflow-providers-postgres" \
+    "apache-airflow-providers-amazon" \
+    "apache-airflow-providers-apache-hive" \
+    "apache-airflow-providers-redis" \
+    "apache-airflow-providers-openlineage" \
+    "pyhive" \
+    "impyla" \
+    "thrift" \
+    "thrift-sasl" \
+    "pure-sasl" \
+    "nipyapi" \
+    "pandas" \
+    "numpy" \
+    "pyarrow" \
+    "great-expectations" \
+    "sqlalchemy" \
+    "ldap3" \
+    "prometheus-client" \
+    "python-json-logger" \
+    --constraint "https://raw.githubusercontent.com"
