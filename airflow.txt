@@ -1,0 +1,86 @@
+
+FROM apache/airflow:3.3.2-python3.13
+
+# --------------------------------------------------
+# 1. OS dependencies
+# --------------------------------------------------
+USER root
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        build-essential \
+        libkrb5-dev \
+        libsasl2-dev \
+        libsasl2-modules \
+        libsasl2-modules-gssapi-mit \
+        openjdk-17-jdk \
+        libaio1 \
+        libpq-dev \
+        wget \
+        unzip \
+        ca-certificates \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+# --------------------------------------------------
+# 2. Oracle Instant Client
+# --------------------------------------------------
+WORKDIR /opt/oracle
+
+RUN wget -q \
+    https://download.oracle.com/otn_software/linux/instantclient/2121000/instantclient-basic-linux.x64-21.21.0.0.0dbru.zip \
+    -O instantclient.zip \
+    && unzip -q instantclient.zip \
+    && rm instantclient.zip \
+    && test -d /opt/oracle/instantclient_21_21
+
+# --------------------------------------------------
+# 3. Environment variables
+# --------------------------------------------------
+ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+ENV LD_LIBRARY_PATH=/opt/oracle/instantclient_21_21
+ENV TNS_ADMIN=/opt/oracle/instantclient_21_21/network/admin
+
+# --------------------------------------------------
+# 4. Python dependencies
+# --------------------------------------------------
+WORKDIR /opt/airflow
+USER airflow
+
+# Keep Airflow pinned to the same version as the base image.
+# Use the official constraints for Airflow 3.3.2 + Python 3.13.
+RUN pip install --no-cache-dir \
+    "apache-airflow[standard,postgres,cncf-kubernetes]==3.3.2" \
+    "apache-airflow-ctl>=0.1.0" \
+    "apache-airflow-providers-apache-spark" \
+    "apache-airflow-providers-apache-hdfs" \
+    "apache-airflow-providers-apache-kafka" \
+    "apache-airflow-providers-apache-druid" \
+    "apache-airflow-providers-common-sql" \
+    "apache-airflow-providers-http" \
+    "apache-airflow-providers-docker" \
+    "apache-airflow-providers-ssh" \
+    "apache-airflow-providers-sftp" \
+    "apache-airflow-providers-trino" \
+    "apache-airflow-providers-fab" \
+    "apache-airflow-providers-oracle" \
+    "apache-airflow-providers-amazon" \
+    "apache-airflow-providers-apache-hive" \
+    "apache-airflow-providers-redis" \
+    "apache-airflow-providers-openlineage" \
+    "pyhive" \
+    "impyla" \
+    "thrift" \
+    "thrift-sasl" \
+    "pure-sasl" \
+    "nipyapi" \
+    "pandas" \
+    "numpy" \
+    "pyarrow" \
+    "great-expectations" \
+    "sqlalchemy" \
+    "ldap3" \
+    "prometheus-client" \
+    "python-json-logger" \
+    --constraint \
+    "https://raw.githubusercontent.com/apache/airflow/constraints-3.3.2/constraints-3.13.txt"
